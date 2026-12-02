@@ -18,3 +18,34 @@ m1 = glm(y~., data=mydf, family="binomial")
 summary(m1)
 boxplot(split(predict(m1, type="response"), mydf$y))
 ```
+
+## Does the model recognize 4s it hasn't seen?
+
+The boxplot above uses the same images that were used to fit the model.
+To check how well it generalizes, project the test images onto the five
+principal components learned from the training images. Then use the fitted
+logistic regression to estimate the probability that each test image is a 4.
+Neither the PCA nor the regression is refitted on the test set.
+
+```{r test-set-evaluation}
+test_scores <- predict(pca, newdata = allm$test$images * 1.0)
+test_prob <- predict(m1, newdata = as.data.frame(test_scores), type = "response")
+
+# Use a fixed cutoff without tuning it on the test set.
+cutoff <- 0.5
+digit_levels <- c("Not 4", "4")
+actual <- factor(ifelse(allm$test$labels == 4, "4", "Not 4"), levels = digit_levels)
+predicted <- factor(ifelse(test_prob >= cutoff, "4", "Not 4"), levels = digit_levels)
+confusion <- table(Predicted = predicted, Actual = actual)
+confusion
+
+true_positives <- confusion["4", "4"]
+round(c(
+  precision = true_positives / sum(confusion["4", ]),
+  recall = true_positives / sum(confusion[, "4"])
+), 3)
+```
+
+In the table, the top-right cell counts missed 4s and the bottom-left cell
+counts images mistakenly labeled as 4. Precision asks how many predicted
+4s really were 4s. Recall asks how many actual 4s the model found.
